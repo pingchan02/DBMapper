@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>DBMapper Radar</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --card: #ffffff;
+      --text: #1f2421;
+      --muted: #6b7280;
+      --border: #e7e5e0;
+      --accent: #2c4c3b;
+      --accent-soft: #eaf2ed;
+      --near-bg: #e6f4ea;
+      --near-text: #137333;
+      --gold: #b45309;
+      --gold-bg: #fef3c7;
+      --note-bg: #f8f7f4;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(246, 245, 242, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px 8px;
+    }
+    .header-inner {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    /* Layer 1: Location pill + Sync timestamp */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .loc-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 68%;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .loc-pill.manual {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .sync-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .sync-btn:active { background: #efeeea; }
+
+    /* Collapsible manual location drawer */
+    .loc-drawer {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .loc-drawer.open { display: block; }
+    .loc-form {
+      display: flex;
+      gap: 6px;
+    }
+    .loc-input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      outline: none;
+      background: var(--bg);
+    }
+    .loc-input:focus { border-color: var(--accent); background: #fff; }
+    .loc-action-btn {
+      flex: 0 0 auto;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+    }
+    .loc-gps-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--card);
+      color: var(--text);
+    }
+    .loc-msg {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 16px;
+    }
+    .loc-msg:empty { display: none; }
+
+    /* Layer 2: Search + Sort toggle */
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .search-box {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 14px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--accent); }
+    .sort-btn {
+      flex: 0 0 auto;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sort-btn.consensus-sort {
+      border-color: var(--gold);
+      background: var(--gold-bg);
+      color: var(--gold);
+    }
+
+    /* Layer 3: Filter chips */
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 5px;
+      scrollbar-width: none;
+    }
+    .chip-row:last-child { padding-bottom: 0; }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .chip.consensus-chip {
+      border-color: #ecd9b5;
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .chip.consensus-chip.active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #fff;
+    }
+    .chip.source-chip.active {
+      background: #374151;
+      border-color: #374151;
+      color: #fff;
+    }
+
+    /* Main content & Plan A scrollable summary/distance toolbar */
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 10px 14px;
+    }
+    .list-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 2px 2px 6px;
+    }
+    .count-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .radius-group {
+      display: inline-flex;
+      background: #eae8e2;
+      padding: 2px;
+      border-radius: 8px;
+      gap: 2px;
+    }
+    .radius-btn {
+      border: none;
+      background: transparent;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .radius-btn.active {
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    .cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      transition: transform 0.1s;
+    }
+    .card.consensus {
+      border-left: 4px solid var(--gold);
+      padding-left: 12px;
+    }
+    .card:active { transform: scale(0.985); }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .place-name {
+      font-size: 15.5px;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    .dist-badge {
+      flex: 0 0 auto;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: #f1f3f4;
+      color: #4b5563;
+    }
+    .dist-badge.near {
+      background: var(--near-bg);
+      color: var(--near-text);
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .tag {
+      font-size: 11.5px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .tag.consensus-tag {
+      background: var(--gold-bg);
+      color: var(--gold);
+      font-weight: 650;
+    }
+    .tag.list-tag {
+      background: #f3f4f6;
+      color: var(--muted);
+    }
+    .note-box {
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--note-bg);
+      border-left: 3px solid var(--accent);
+      font-size: 12.5px;
+      color: #374151;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .note-item { white-space: pre-wrap; }
+    .note-source {
+      font-weight: 600;
+      color: var(--accent);
+      margin-right: 4px;
+    }
+    .empty {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="top-bar">
+        <button class="loc-pill" id="locBtn" onclick="toggleLocDrawer()">📍 Locating... ▾</button>
+        <button class="sync-btn" id="syncBtn" onclick="fetchData(true)">↻ Sync</button>
+      </div>
+
+      <div class="loc-drawer" id="locDrawer">
+        <div class="loc-form">
+          <input
+            type="text"
+            id="locInput"
+            class="loc-input"
+            placeholder="Area, station, or postcode..."
+            onkeydown="if(event.key==='Enter') setManualLocation()"
+          />
+          <button class="loc-action-btn" onclick="setManualLocation()">Set</button>
+          <button class="loc-gps-btn" onclick="useGpsLocation()">🎯 GPS</button>
+        </div>
+        <div class="loc-msg" id="locMsg"></div>
+      </div>
+
+      <div class="search-row">
+        <input
+          type="search"
+          id="searchInput"
+          class="search-box"
+          placeholder="Search places, lists, or notes..."
+          oninput="render()"
+        />
+        <button class="sort-btn" id="sortBtn" onclick="toggleSort()">↓ Nearest</button>
+      </div>
+
+      <div class="chip-row" id="categoryChips"></div>
+      <div class="chip-row" id="sourceChips"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="list-toolbar">
+      <div class="count-label" id="countLabel">Loading...</div>
+      <div class="radius-group" id="radiusGroup">
+        <button class="radius-btn" data-val="500" onclick="setRadius(500)">500m</button>
+        <button class="radius-btn" data-val="2000" onclick="setRadius(2000)">2km</button>
+        <button class="radius-btn" data-val="5000" onclick="setRadius(5000)">5km</button>
+        <button class="radius-btn active" data-val="0" onclick="setRadius(0)">All</button>
+      </div>
+    </div>
+
+    <div class="cards" id="listContainer">
+      <div class="empty">Loading places...</div>
+    </div>
+  </main>
+
+  <script>
+    // === Paste your published Google Sheets CSV URL below ===
+    const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR6BSjlKtUO4kwlgxkBT11LynkbHgJhp6u7p4Z1oK17bw_a4MYVziLWE7uyQi8zeS4FeLnpBZfcY_-L/pub?gid=1001&single=true&output=csv';
+
+    const CACHE_KEY = 'dbmapper_places_cache_v4';
+    let allPlaces = [];
+    let userPos = null;
+    let locationMode = 'gps'; // 'gps' | 'manual'
+    let locationLabel = 'Current GPS';
+    let selectedCategory = 'All';
+    let selectedSource = 'All Lists';
+    let onlyConsensus = false;
+    let maxDistance = 0; // 0 = All, otherwise meters
+    let sortMode = 'nearest'; // 'nearest' | 'consensus'
+    let lastSyncedAt = null;
+
+    // RFC-4180 CSV parser
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cell = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i], next = text[i + 1];
+        if (inQuotes) {
+          if (c === '"' && next === '"') { cell += '"'; i++; }
+          else if (c === '"') { inQuotes = false; }
+          else { cell += c; }
+        } else {
+          if (c === '"') { inQuotes = true; }
+          else if (c === ',') { row.push(cell); cell = ''; }
+          else if (c === '\n' || (c === '\r' && next === '\n')) {
+            row.push(cell); rows.push(row); row = []; cell = '';
+            if (c === '\r') i++;
+          } else { cell += c; }
+        }
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows;
+    }
+
+    // Haversine distance in meters
+    function calcDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDist(m) {
+      if (m == null) return '--';
+      return m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
+    }
+
+    function formatSyncTime(ts) {
+      if (!ts) return '↻ Sync';
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `↻ ${hh}:${mm}`;
+    }
+
+    function updateSyncLabel(isLoading = false) {
+      const btn = document.getElementById('syncBtn');
+      btn.textContent = isLoading ? '↻ ...' : formatSyncTime(lastSyncedAt);
+    }
+
+    function updateLocButton() {
+      const btn = document.getElementById('locBtn');
+      btn.textContent = `📍 ${locationLabel} ▾`;
+      btn.classList.toggle('manual', locationMode === 'manual');
+    }
+
+    function toggleLocDrawer() {
+      const drawer = document.getElementById('locDrawer');
+      drawer.classList.toggle('open');
+      if (drawer.classList.contains('open')) {
+        document.getElementById('locInput').focus();
+      }
+    }
+
+    async function setManualLocation() {
+      const input = document.getElementById('locInput');
+      const msg = document.getElementById('locMsg');
+      const query = input.value.trim();
+      if (!query) return;
+
+      msg.textContent = 'Finding location...';
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
+          { headers: { 'Accept-Language': 'en' } }
+        );
+        const data = await res.json();
+        if (!data || !data.length) {
+          msg.textContent = 'Location not found. Try adding a city or postcode.';
+          return;
+        }
+        userPos = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+        locationMode = 'manual';
+        locationLabel = query;
+        msg.textContent = '';
+        updateLocButton();
+        document.getElementById('locDrawer').classList.remove('open');
+        renderChips();
+        render();
+      } catch (e) {
+        msg.textContent = 'Network error. Please try again.';
+      }
+    }
+
+    function useGpsLocation() {
+      document.getElementById('locMsg').textContent = '';
+      document.getElementById('locDrawer').classList.remove('open');
+      locateUser();
+    }
+
+    function locateUser() {
+      locationMode = 'gps';
+      locationLabel = 'Locating...';
+      updateLocButton();
+
+      if (!navigator.geolocation) {
+        locationLabel = 'GPS Unsupported';
+        updateLocButton();
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          locationLabel = 'Current GPS';
+          updateLocButton();
+          renderChips();
+          render();
+        },
+        () => {
+          locationLabel = 'No GPS';
+          updateLocButton();
+          renderChips();
+          render();
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    // Merge duplicate places across multiple lists
+    function loadFromRows(rows) {
+      const mergedMap = new Map();
+
+      rows.slice(1).filter(r => r[0] && r[1] && r[2]).forEach(r => {
+        const name = r[0].trim();
+        const lat = parseFloat(r[1]);
+        const lng = parseFloat(r[2]);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        const category = (r[3] || 'Other').trim();
+        const source = (r[4] || 'Unnamed List').trim();
+        const note = (r[5] || '').trim();
+        const url = (r[6] || `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`).trim();
+
+        const normName = name.toLowerCase().replace(/\s+/g, ' ');
+        const key = `${normName}|${lat.toFixed(3)},${lng.toFixed(3)}`;
+
+        if (!mergedMap.has(key)) {
+          mergedMap.set(key, {
+            name,
+            lat,
+            lng,
+            categories: [category],
+            sources: [source],
+            notes: note ? [{ source, text: note }] : [],
+            url
+          });
+        } else {
+          const existing = mergedMap.get(key);
+          if (!existing.categories.includes(category)) existing.categories.push(category);
+          if (!existing.sources.includes(source)) existing.sources.push(source);
+          if (note && !existing.notes.some(n => n.source === source && n.text === note)) {
+            existing.notes.push({ source, text: note });
+          }
+        }
+      });
+
+      allPlaces = Array.from(mergedMap.values());
+      renderChips();
+      render();
+    }
+
+    async function fetchData(force = false) {
+      const rawCache = localStorage.getItem(CACHE_KEY);
+      if (rawCache && !force) {
+        try {
+          const parsed = JSON.parse(rawCache);
+          if (parsed.rows) {
+            lastSyncedAt = parsed.syncedAt || null;
+            updateSyncLabel();
+            loadFromRows(parsed.rows);
+          }
+        } catch (e) {}
+      }
+
+      if (!SHEET_CSV_URL || SHEET_CSV_URL.includes('PASTE_YOUR_PUBLISHED_CSV_URL_HERE')) {
+        document.getElementById('countLabel').textContent = 'CSV URL not set';
+        document.getElementById('listContainer').innerHTML = '<div class="empty">Paste your published Google Sheet CSV URL in index.html.</div>';
+        return;
+      }
+
+      updateSyncLabel(true);
+      try {
+        const res = await fetch(SHEET_CSV_URL + (SHEET_CSV_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
+        const csvText = await res.text();
+        const rows = parseCSV(csvText);
+        lastSyncedAt = Date.now();
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ rows, syncedAt: lastSyncedAt }));
+        updateSyncLabel();
+        loadFromRows(rows);
+      } catch (e) {
+        updateSyncLabel();
+        if (!rawCache) {
+          document.getElementById('listContainer').innerHTML = '<div class="empty">Failed to load data. Check that Place Database is published as CSV.</div>';
+        }
+      }
+    }
+
+    function getPlacesWithinRadius() {
+      return allPlaces
+        .map(p => ({
+          ...p,
+          dist: userPos ? calcDistance(userPos.lat, userPos.lng, p.lat, p.lng) : null
+        }))
+        .filter(p => !maxDistance || p.dist === null || p.dist <= maxDistance);
+    }
+
+    function renderChips() {
+      const inRadius = getPlacesWithinRadius();
+      const allCategories = ['All', ...new Set(allPlaces.flatMap(p => p.categories))];
+      const allSources = ['All Lists', ...new Set(allPlaces.flatMap(p => p.sources))];
+
+      const consensusCount = inRadius.filter(p => p.sources.length >= 2).length;
+      const consensusBtn = `<button class="chip consensus-chip ${onlyConsensus ? 'active' : ''}" onclick="toggleConsensus()">★ 2+ Lists (${consensusCount})</button>`;
+
+      const catBtns = allCategories.map(cat => {
+        const count = cat === 'All'
+          ? inRadius.length
+          : inRadius.filter(p => p.categories.includes(cat)).length;
+        return `<button class="chip ${selectedCategory === cat ? 'active' : ''}" onclick="setCategory('${encodeURIComponent(cat)}')">${escapeHtml(cat)} (${count})</button>`;
+      });
+
+      // Place ★ 2+ Lists right after All
+      catBtns.splice(1, 0, consensusBtn);
+      document.getElementById('categoryChips').innerHTML = catBtns.join('');
+
+      document.getElementById('sourceChips').innerHTML = allSources.map(src => {
+        return `<button class="chip source-chip ${selectedSource === src ? 'active' : ''}" onclick="setSource('${encodeURIComponent(src)}')">${escapeHtml(src)}</button>`;
+      }).join('');
+    }
+
+    function setCategory(encodedCat) {
+      selectedCategory = decodeURIComponent(encodedCat);
+      renderChips();
+      render();
+    }
+
+    function setSource(encodedSrc) {
+      selectedSource = decodeURIComponent(encodedSrc);
+      renderChips();
+      render();
+    }
+
+    function toggleConsensus() {
+      onlyConsensus = !onlyConsensus;
+      renderChips();
+      render();
+    }
+
+    function setRadius(meters) {
+      maxDistance = meters;
+      document.querySelectorAll('.radius-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.val) === meters);
+      });
+      renderChips();
+      render();
+    }
+
+    function toggleSort() {
+      sortMode = sortMode === 'nearest' ? 'consensus' : 'nearest';
+      const btn = document.getElementById('sortBtn');
+      if (sortMode === 'consensus') {
+        btn.textContent = '★ Most Lists';
+        btn.classList.add('consensus-sort');
+      } else {
+        btn.textContent = '↓ Nearest';
+        btn.classList.remove('consensus-sort');
+      }
+      render();
+    }
+
+    function render() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      let list = getPlacesWithinRadius();
+
+      if (onlyConsensus) {
+        list = list.filter(p => p.sources.length >= 2);
+      }
+      if (selectedCategory !== 'All') {
+        list = list.filter(p => p.categories.includes(selectedCategory));
+      }
+      if (selectedSource !== 'All Lists') {
+        list = list.filter(p => p.sources.includes(selectedSource));
+      }
+      if (query) {
+        list = list.filter(p =>
+          p.name.toLowerCase().includes(query) ||
+          p.sources.some(s => s.toLowerCase().includes(query)) ||
+          p.notes.some(n => n.text.toLowerCase().includes(query))
+        );
+      }
+
+      if (sortMode === 'consensus') {
+        list.sort((a, b) => {
+          if (b.sources.length !== a.sources.length) return b.sources.length - a.sources.length;
+          if (a.dist !== null && b.dist !== null) return a.dist - b.dist;
+          return 0;
+        });
+      } else if (userPos) {
+        list.sort((a, b) => a.dist - b.dist);
+      }
+
+      document.getElementById('countLabel').textContent = `${list.length} ${list.length === 1 ? 'place' : 'places'}`;
+
+      const container = document.getElementById('listContainer');
+      if (!list.length) {
+        container.innerHTML = '<div class="empty">No matching places found.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(p => {
+        const isConsensus = p.sources.length >= 2;
+        return `
+          <a class="card ${isConsensus ? 'consensus' : ''}" href="${p.url}" target="_blank" rel="noopener">
+            <div class="card-top">
+              <div class="place-name">${escapeHtml(p.name)}</div>
+              <div class="dist-badge ${p.dist !== null && p.dist <= 500 ? 'near' : ''}">${formatDist(p.dist)}</div>
+            </div>
+            <div class="meta-row">
+              ${isConsensus ? `<span class="tag consensus-tag">★ ${p.sources.length} Lists</span>` : ''}
+              ${p.categories.map(c => `<span class="tag">${escapeHtml(c)}</span>`).join('')}
+              ${p.sources.map(s => `<span class="tag list-tag">${escapeHtml(s)}</span>`).join('')}
+            </div>
+            ${p.notes.length ? `
+              <div class="note-box">
+                ${p.notes.map(n => p.sources.length > 1
+                  ? `<div class="note-item">📝 <span class="note-source">${escapeHtml(n.source)}:</span>${escapeHtml(n.text)}</div>`
+                  : `<div class="note-item">📝 ${escapeHtml(n.text)}</div>`
+                ).join('')}
+              </div>
+            ` : ''}
+          </a>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    fetchData();
+    locateUser();
+  </script>
+</body>
+</html>
